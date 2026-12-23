@@ -16,3 +16,11 @@ Open `dist/index.html` in een browser. Gebruik uitsluitend fictieve reserveringe
 ## Voor productie (niet actief)
 
 Een afzonderlijk Firebase-project voor Jardín Manager, met Authentication, Cloud Firestore, expliciete toegangsrechten per medewerker en geteste Security Rules. Gebruik geen echte gastgegevens totdat accounts, rollen, gezamenlijke opslag, logging, back-up en privacy zijn gecontroleerd. De huidige testprofielen zijn geen beveiligde personeelsaccounts. Geen Firebase- of GitHub-credentials in de broncode opslaan.
+
+## Firebase-inlogtest (fase 0.6)
+
+De webapp is geregistreerd onder project `jardin-manager-f9449`. Het publieke Firebase Web SDK-configuratieobject staat in `dist/firebase-config.js`. Analytics wordt niet geladen.
+
+In de privé-proefsite staat **Personeelslogin**. Activeer Google als provider in Firebase Authentication en voeg het exacte website-domein toe aan Authorized domains. De knop test alleen de Google-identiteit van de beoogde beheerder. De app geeft daarmee nog geen echte database- of beheerdersrechten: de Firestore-inrichting en beveiligingsregels moeten eerst worden opgezet en gecontroleerd.
+
+De demoreserveringen blijven lokaal, apart van Firebase. Er vindt geen automatische migratie van demo-inhoud plaats.
