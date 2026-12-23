@@ -1,0 +1,61 @@
+.ledger-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#printArea[hidden]{display:none!important}
+body.print-preview-open{overflow:hidden}
+#printArea{position:fixed;inset:0;z-index:30;background:#e8ece6;display:flex;flex-direction:column;color:#202620}
+.print-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;background:white;border-bottom:1px solid #dce3d9;flex:none;box-shadow:0 1px 8px #0001}
+.print-toolbar strong{display:block;font-size:16px;color:#204b3c}
+.print-toolbar small{display:block;margin-top:4px;font-size:12px;color:#62766a}
+.print-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.print-scroll{flex:1;overflow:auto;padding:20px;min-width:0}
+.print-pages{margin:0 auto;width:210mm;display:flex;flex-direction:column;gap:18px}
+.print-sheet{width:210mm;height:296.8mm;box-sizing:border-box;position:relative;padding:9mm;background:white;box-shadow:0 2px 10px #23362a28;font-family:Arial,Helvetica,sans-serif;color:#202620;font-size:10pt;line-height:1.25;flex:none;overflow:hidden}
+.print-head{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm;border-bottom:.4mm solid #202620;padding-bottom:3mm}
+.print-brand{font-family:Georgia,"Times New Roman",serif;font-size:19pt;line-height:1.12;letter-spacing:-.3pt}
+.print-location{font-size:8pt;font-weight:700;letter-spacing:2.7pt;color:#58605a;margin-top:1.6mm}
+.print-day{text-align:right;max-width:88mm}
+.print-day strong{font-size:12pt;display:block;line-height:1.25}
+.print-day span{font-size:10pt;display:block;margin-top:1.5mm}
+.print-summary{display:flex;justify-content:space-between;align-items:center;gap:2mm;margin:3mm 0 2.5mm}
+.print-summary b{font-size:12pt;white-space:nowrap}
+.print-summary span{font-size:7.4pt;font-weight:700;color:#58605a;text-align:right}
+.paper-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm}
+.paper-column{min-width:0}
+.paper-column-head,.paper-row{display:grid;grid-template-columns:9% 39% 10% 14% 28%;align-items:stretch}
+.paper-column-head{font-size:6.8pt;font-weight:700;color:#58605a;height:5mm;align-items:center}
+.paper-column-head span{padding:0 .6mm;white-space:nowrap;text-align:center}
+.paper-column-head span:nth-child(2),.paper-column-head span:nth-child(5){text-align:left;padding-left:1mm}
+.paper-column-head span:nth-child(4){font-size:6.8pt}
+.paper-column-head span:last-child{font-size:6.6pt}
+.paper-slot{break-inside:avoid;page-break-inside:avoid;margin-bottom:1.8mm}
+.paper-slot-title{height:8.5mm;display:flex;align-items:center;justify-content:space-between;padding:0 2mm;background:#e9ede8;border-top:.15mm solid #c4cbc2;gap:1mm}
+.paper-slot-title b{font-size:13pt;line-height:1;white-space:nowrap}
+.paper-slot-title span{font-size:8pt;white-space:nowrap;font-weight:700;text-align:right}
+.paper-row{height:var(--row-height,9.2mm);border-bottom:.16mm solid #b4bbb4;border-left:.16mm solid #b4bbb4;font-size:var(--row-font,8.8pt);line-height:1.12}
+.paper-row>span{border-right:.16mm solid #b4bbb4;min-width:0;min-height:0;display:flex;align-items:center;overflow:hidden;overflow-wrap:anywhere;padding:0 .7mm}
+.paper-row .paper-num{font-size:calc(var(--row-font,8.8pt) * 1.10);font-weight:700;justify-content:center;padding:0}
+.paper-row .paper-note{font-size:calc(var(--row-font,8.8pt) * .91);line-height:1.13}.paper-row .paper-table{justify-content:center}.paper-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;overflow-wrap:anywhere}.dense-column .paper-text{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block}.print-warning{background:#fff3dc;color:#785818;padding:10px 20px;font-size:14px;border-bottom:1px solid #e1d3b9}
+.paper-row .paper-check{justify-content:center;padding:0}
+.paper-check i{font-size:var(--row-font,8.8pt);line-height:1;font-style:normal;display:grid;place-items:center;width:var(--check-size,3.2mm);height:var(--check-size,3.2mm);border:.23mm solid #58605a;color:#202620}
+.paper-check i.checked{background:#e9ede8}
+.paper-service-notes{margin-top:2mm}
+.paper-service-notes b{font-size:9pt;color:#58605a}
+.paper-service-notes div{height:8mm;border-bottom:.16mm solid #adb9ae}
+.print-footer{position:absolute;bottom:9mm;left:9mm;right:9mm;display:flex;justify-content:space-between;align-items:center;border-top:.3mm solid #202620;padding-top:3mm;font-size:8pt;color:#58605a}
+.paper-appendix{display:flex;flex-direction:column;gap:3mm;margin-top:4mm}
+.paper-detail{border:1px solid #b4bbb4;padding:2.5mm 3mm;break-inside:avoid;min-height:24mm}
+.paper-detail-top{display:flex;justify-content:space-between;gap:3mm;align-items:baseline;font-size:10pt;overflow-wrap:anywhere}
+.paper-detail-top span{white-space:nowrap;font-size:9pt}
+.paper-detail-meta{font-size:8pt;margin:1mm 0;color:#58605a}
+.paper-detail-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:8.5pt;line-height:1.15}
+.paper-detail-fields{display:flex;gap:8mm;margin-top:2mm;font-size:8.5pt}
+@media(max-width:600px){.print-toolbar{padding:12px;flex-wrap:wrap}.print-toolbar-actions{width:100%}.print-toolbar-actions button{flex:1}.print-scroll{padding:12px}.print-pages{margin:0}.ledger-actions{width:100%}.ledger-actions button{flex:1}}
+@page{size:A4 portrait;margin:0}
+@media print{
+ body.print-preview-open{background:#fff!important;margin:0!important;padding:0!important;overflow:visible!important}
+ body.print-preview-open #app,body.print-preview-open #toast,body.print-preview-open #bookingDialog,.print-toolbar,.print-warning{display:none!important}
+ body.print-preview-open #printArea{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;background:white!important}
+ body.print-preview-open .print-scroll{display:block!important;overflow:visible!important;padding:0!important}
+ body.print-preview-open .print-pages{display:block!important;width:210mm!important;margin:0!important}
+ body.print-preview-open .print-sheet{box-shadow:none!important;margin:0!important;page-break-after:always;break-after:page;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.print-preview-open .print-sheet:last-child{page-break-after:auto;break-after:auto}
+}
