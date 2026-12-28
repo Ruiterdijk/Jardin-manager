@@ -1,18 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Owner-only pilot. No staff privileges or public reads. No demo migration.
+    // Staff pilot. Default deny. No public access or client-assigned admin roles.
+    // staff/{lowercase verified Google email}: {name:string 1..50, active:bool}.
+    // Owner can manage employees; employee can only get own entry (even inactive).
     // meta/revision: optimistic concurrency counter; settings/base: global schedule;
     // days/{YYYY-MM-DD}: overrides; bookings/{UUID}: reservation;
-    // history/{UUID}: append-only change log. Unlisted paths are denied.
+    // history/{UUID}: append-only change log, readable only by administrator.
+    // booking.uid is the last authenticated editor, not the creator/owner.
+    // Reservation creation time and id remain immutable when edited by colleagues.
     function isAuthenticated() { return request.auth != null; }
-    function isOwner() {
-      return isAuthenticated() && request.auth.uid == 'Rtea2JFToieMisTrig6yPxwP96J3'
+    function verifiedGoogle() {
+      return isAuthenticated() && request.auth.token.email is string
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'ruiterdijk@gmail.com';
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
+    function isOwner() {
+      return verifiedGoogle() && request.auth.uid == 'Rtea2JFToieMisTrig6yPxwP96J3';
+    }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.token.email.lower()); }
+    function isStaff() {
+      return verifiedGoogle() && exists(staffPath()) && get(staffPath()).data.active == true;
+    }
+    function isMember() { return isOwner() || isStaff(); }
+    function actorName() { return isOwner() ? 'Rik' : get(staffPath()).data.name; }
     function uidUnchanged(d) { return d.uid == request.auth.uid; }
-    function uidNotModified(d) { return d.uid == resource.data.uid; }
+    // uid is the last editor, not immutable ownership; it must match the caller.
+    function uidNotModified(d) { return d.uid == request.auth.uid; }
     function exact(d, keys) { return d.keys().hasAll(keys) && d.keys().hasOnly(keys); }
     function textSize(x,n) { return x is string && x.size() <= n; }
     function bounded(x,min,max) { return x is int && x >= min && x <= max; }
@@ -42,36 +56,46 @@ service cloud.firestore {
         && bounded(d.guests,1,1000) && d.channel in ['WhatsApp','E-mail','Telefoon','Instagram','SMS','Privébericht','Persoonlijk']
         && d.status in ['Bevestigd','Aanvraag','Aanwezig','Geannuleerd','Niet verschenen']
         && textSize(d.notes,500) && textSize(d.phone,50) && textSize(d.email,100)
-        && textSize(d.table,25) && d.staff == 'Rik' && iso(d.created) && iso(d.updated)
+        && textSize(d.table,25) && d.staff == actorName() && iso(d.created) && iso(d.updated)
         && d.updated >= d.created && uidUnchanged(d);
+    }
+    function validStaff(d,id) {
+      return id is string && id.size() <= 254 && id == id.lower() && id.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$')
+        && exact(d,['name','active']) && textSize(d.name,50) && d.name.trim().size() > 0 && d.active is bool;
     }
     function validHistory(d,id) {
       return uuid(id) && exact(d,['action','subject','staff','time','uid'])
         && d.action in ['Toegevoegd','Gewijzigd','Geannuleerd','Daglimiet gewijzigd','Instellingen gewijzigd','Afwijkende openingstijden ingesteld','Afwijkende openingstijden verwijderd','Sluitingsdag toegevoegd','Sluitingsdag verwijderd']
-        && textSize(d.subject,200) && d.staff == 'Rik' && iso(d.time) && uidUnchanged(d);
+        && textSize(d.subject,200) && d.staff == actorName() && iso(d.time) && uidUnchanged(d);
+    }
+    match /staff/{id} {
+      allow get: if isOwner() || (verifiedGoogle() && request.auth.token.email.lower() == id);
+      allow list: if isOwner();
+      allow create, update: if isOwner() && validStaff(request.resource.data,id);
     }
     match /meta/revision {
-      allow get: if isOwner();
-      allow create: if isOwner() && validRevision(request.resource.data) && request.resource.data.revision == 1;
-      allow update: if isOwner() && validRevision(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+      allow get: if isMember();
+      allow create: if isMember() && validRevision(request.resource.data) && request.resource.data.revision == 1;
+      allow update: if isMember() && validRevision(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
     }
     match /settings/base {
-      allow get: if isOwner();
+      allow get: if isMember();
       allow create, update: if isOwner() && validSettings(request.resource.data) && revisionAdvanced();
     }
     match /days/{id} {
-      allow read: if isOwner();
+      allow read: if isMember();
       allow create, update: if isOwner() && validDay(request.resource.data,id) && revisionAdvanced();
     }
     match /bookings/{id} {
-      allow read: if isOwner();
-      allow create: if isOwner() && validBooking(request.resource.data,id) && revisionAdvanced();
-      allow update: if isOwner() && validBooking(request.resource.data,id) && uidNotModified(request.resource.data)
+      allow read: if isMember();
+      allow create: if isMember() && validBooking(request.resource.data,id) && revisionAdvanced();
+      allow update: if isMember() && validBooking(request.resource.data,id) && uidNotModified(request.resource.data)
         && request.resource.data.id == resource.data.id && request.resource.data.created == resource.data.created && revisionAdvanced();
     }
     match /history/{id} {
       allow read: if isOwner();
-      allow create: if isOwner() && validHistory(request.resource.data,id) && revisionAdvanced();
+      allow create: if isMember() && validHistory(request.resource.data,id) && revisionAdvanced()
+        && (isOwner() || request.resource.data.action in ['Toegevoegd','Gewijzigd','Geannuleerd']);
     }
   }
 }

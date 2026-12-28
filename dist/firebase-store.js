@@ -1,4 +1,4 @@
-// Firestore-backed, owner-only pilot. Never imports browser-local demo records.
+// Firestore-backed, staff pilot. Never imports browser-local demo records.
 const SDK='https://www.gstatic.com/firebasejs/13.5.1';
 const clone=x=>structuredClone(x);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -6,7 +6,7 @@ const dateKeys=s=>new Set([...Object.keys(s.dailyCapacity),...Object.keys(s.spec
 const base=s=>({open:s.open,close:s.close,capacity:s.capacity,slotCapacity:s.slotCapacity,days:[...s.days].sort()});
 const day=(s,d)=>({capacity:s.dailyCapacity[d]??null,open:s.specialHours[d]?.open??null,close:s.specialHours[d]?.close??null,blocked:s.blocked.includes(d)});
 const booking=b=>Object.fromEntries(['id','date','time','name','guests','channel','status','notes','phone','email','table','staff','created','updated','uid'].map(k=>[k,b[k]??'']));
-export async function connectStore(app,user,defaults,onChange,onError){
+export async function connectStore(app,user,defaults,onChange,onError,profile={role:"admin",name:"Rik"}){
   const fs=await import(SDK+'/firebase-firestore.js');
   const db=fs.getFirestore(app),ref=(c,id)=>fs.doc(db,c,id),col=c=>fs.collection(db,c),head=ref('meta','revision');
   let stopped=false,unsub=()=>{},revision=-1,baseline=null,refreshing=false,pending=false,writing=false;
@@ -14,7 +14,7 @@ export async function connectStore(app,user,defaults,onChange,onError){
   const read=async()=>{
     for(let attempt=0;attempt<5;attempt++){
       const before=number(await fs.getDocFromServer(head));
-      const [s,ds,bs,hs]=await Promise.all([fs.getDocFromServer(ref('settings','base')),fs.getDocsFromServer(col('days')),fs.getDocsFromServer(col('bookings')),fs.getDocsFromServer(fs.query(col('history'),fs.orderBy('time','desc'),fs.limit(500)))]);
+      const [s,ds,bs,hs]=await Promise.all([fs.getDocFromServer(ref('settings','base')),fs.getDocsFromServer(col('days')),fs.getDocsFromServer(col('bookings')),profile.role==='admin'?fs.getDocsFromServer(fs.query(col('history'),fs.orderBy('time','desc'),fs.limit(500))):Promise.resolve({docs:[]})]);
       const after=number(await fs.getDocFromServer(head));
       if(before!==after)continue;
       const settings={...clone(defaults),...(s.exists()?s.data():{})};
@@ -32,13 +32,13 @@ export async function connectStore(app,user,defaults,onChange,onError){
     try{
       await fs.runTransaction(db,async tx=>{
         const h=await tx.get(head);if(number(h)!==oldRev)throw Error('Een andere sessie heeft iets gewijzigd. Vernieuw en probeer opnieuw.');
-        const p=base(prev.settings),n=base(target.settings);if(!equal(p,n))tx.set(ref('settings','base'),n);
-        for(const d of new Set([...dateKeys(prev.settings),...dateKeys(target.settings)])){const p=day(prev.settings,d),n=day(target.settings,d);if(!equal(p,n))tx.set(ref('days',d),n)}
+        const p=base(prev.settings),n=base(target.settings);if(!equal(p,n)&&profile.role!=="admin")throw Error("Alleen beheerder mag instellingen wijzigen.");if(!equal(p,n))tx.set(ref('settings','base'),n);
+        for(const d of new Set([...dateKeys(prev.settings),...dateKeys(target.settings)])){const p=day(prev.settings,d),n=day(target.settings,d);if(!equal(p,n)&&profile.role!=="admin")throw Error("Alleen beheerder mag daginstellingen wijzigen.");if(!equal(p,n))tx.set(ref('days',d),n)}
         const byId=new Map(prev.bookings.map(b=>[b.id,b]));
-        for(const b of target.bookings){const old=byId.get(b.id);if(!equal(old,b)){b.uid=user.uid;tx.set(ref('bookings',b.id),booking(b))}}
+        for(const b of target.bookings){const old=byId.get(b.id);if(!equal(old,b)){b.uid=user.uid;b.staff=profile.name;tx.set(ref('bookings',b.id),booking(b))}}
         if(prev.bookings.some(b=>!target.bookings.some(x=>x.id===b.id)))throw Error('Reserveringen mogen niet worden verwijderd; annuleer ze.');
         const oldHistory=new Set(prev.history.map(h=>h.id));
-        for(const h of target.history)if(!oldHistory.has(h.id)){tx.set(ref('history',h.id),{action:h.action,subject:h.subject,staff:h.staff,time:h.time,uid:user.uid})}
+        for(const h of target.history)if(!oldHistory.has(h.id)){tx.set(ref('history',h.id),{action:h.action,subject:h.subject,staff:profile.name,time:h.time,uid:user.uid})}
         tx.set(head,{revision:oldRev+1});
       });
       if(stopped)throw Error('De sessie is beëindigd.');

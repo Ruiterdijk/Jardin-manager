@@ -20,3 +20,18 @@ const c=await connectStore({},user,defaults,()=>{},()=>{});assert.equal(c.initia
 await assert.rejects(c.commit({...c.initial,bookings:[]},1),/niet worden verwijderd/);
 const p=vm.runInNewContext(fs.readFileSync('dist/print.js','utf8')+'\nDayPrint');const rows=['17:30','18:00','18:30','19:00','19:30','20:00','20:30'].flatMap(time=>Array.from({length:5},(_,i)=>({time,name:'Testgast '+i,guests:2,status:'Bevestigd'})));const plan=p.plan(rows);assert.equal(plan.pageCount,1);assert.equal(plan.rows.length,35);assert.deepEqual(Array.from(plan.left.groups,g=>g.time),['17:30','18:00','18:30']);assert.deepEqual(Array.from(plan.right.groups,g=>g.time),['19:00','19:30','20:00','20:30']);
 console.log('Mock store: persistence, date capacity, history, concurrent conflict and deletion checks passed. Print: one page, 35 records, correct columns.');
+// Employee client may load the ledger but not the audit-history query or settings writes.
+let queriedHistory=false;const priorQuery=sdk.getDocsFromServer;sdk.getDocsFromServer=async c=>{if(c==='history')queriedHistory=true;return priorQuery(c)};
+const staffProfile={role:'staff',name:'Testmedewerker'},staffUser={uid:'test-staff'};
+const employee=await connectStore({},staffUser,defaults,()=>{},()=>{},staffProfile);assert.equal(queriedHistory,false);assert.equal(employee.initial.history.length,0);
+const edit=structuredClone(employee.initial);edit.bookings[0].guests=3;edit.bookings[0].updated='2027-01-04T12:01:00.000Z';edit.history.push({id:'44f5ca54-41ed-4efc-a579-fcf2735917b2',action:'Gewijzigd',subject:'Testgast',staff:'forged',time:'2027-01-04T12:01:00.000Z'});
+await employee.commit(edit,1);assert.equal(memory.get('bookings/'+edit.bookings[0].id).uid,'test-staff');assert.equal(memory.get('bookings/'+edit.bookings[0].id).staff,'Testmedewerker');assert.equal(memory.get('history/'+edit.history[0].id).staff,'Testmedewerker');
+const newEmployee=await connectStore({},staffUser,defaults,()=>{},()=>{},staffProfile);const forbidden=structuredClone(newEmployee.initial);forbidden.settings.dailyCapacity['2027-01-04']=1000;await assert.rejects(newEmployee.commit(forbidden,2),/Alleen beheerder/);assert.equal(memory.get('days/2027-01-04').capacity,75);
+const directoryCode=fs.readFileSync('dist/firebase-staff.js','utf8').replace("await import(SDK+'/firebase-firestore.js')","globalThis.__pilotMockSDK");
+const {staffDirectory,normalizeEmail,validEmail}=await import('data:text/javascript;base64,'+Buffer.from(directoryCode).toString('base64'));
+const directory=await staffDirectory({});assert.equal(normalizeEmail(' Test@EXAMPLE.com '),'test@example.com');assert.equal(validEmail('bad/path@example.com'),false);
+await directory.invite('TEST@example.com','Testmedewerker');assert.equal((await directory.own('test@example.com')).active,true);
+await assert.rejects(directory.invite('test@example.com','Other'),/al in het team/);
+await directory.change('test@example.com',{active:false});assert.equal((await directory.own('test@example.com')).active,false);
+await directory.change('test@example.com',{name:'Nieuwe naam',active:true});assert.deepEqual((await directory.list())[0],{email:'test@example.com',name:'Nieuwe naam',active:true});
+console.log('Staff client checks passed: role-separated fetches, authenticated attribution, rejected settings write, invite, duplicate prevention, revoke/reactivate.');
