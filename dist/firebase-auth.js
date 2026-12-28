@@ -1,83 +1,15 @@
-import { firebaseConfig } from "./firebase-config.js";
-
-// Load the SDK only when personnel login is opened. The local demonstration
-// continues to work independently if the network or Firebase is unavailable.
-const OWNER_EMAIL="ruiterdijk@gmail.com";
-const SDK="https://www.gstatic.com/firebasejs/13.5.1";
-const dialog=document.getElementById("authDialog");
-const accountButton=()=>document.getElementById("firebaseLogin");
-let auth=null,authModule=null,firebaseApp=null,initializing=null,currentUser=null,authReady=false,busy=false,problem="";
-const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function ownerMatch(user){return !!user?.emailVerified&&String(user.email??"").toLowerCase()===OWNER_EMAIL}
-function friendlyError(err){
-  const messages={
-    "auth/unauthorized-domain":"Dit websiteadres is nog niet toegestaan in Firebase. Voeg het domein toe onder Authentication → Settings → Authorized domains.",
-    "auth/operation-not-allowed":"Google-inloggen is nog niet geactiveerd in Firebase.",
-    "auth/popup-blocked":"De browser blokkeert het inlogvenster. Sta pop-ups toe en probeer opnieuw.",
-    "auth/popup-closed-by-user":"Het inlogvenster is gesloten. Probeer opnieuw.",
-    "auth/cancelled-popup-request":"Er is al een inlogvenster actief.",
-    "auth/network-request-failed":"Firebase kon niet worden bereikt. Controleer de internetverbinding.",
-    "auth/invalid-api-key":"De Firebase-webconfiguratie wordt niet geaccepteerd."
-  };
-  return messages[err?.code]||"De aanmelding is niet gelukt. Controleer de Firebase-instellingen en probeer opnieuw."+(err?.code?" ("+err.code+")":"");
-}
-function repaint(){
-  const button=accountButton();
-  if(button)button.textContent=ownerMatch(currentUser)?"Google-account ✓":"Personeelslogin";
-  if(!dialog.open)return;
-  let state="",actions="";
-  if(!authReady){
-    state=problem?'<div class="notice">'+escape(problem)+'</div>':'<p class="auth-status" role="status">Firebase wordt geladen…</p>';
-    if(problem)actions='<button class="primary" id="retryAuth">Opnieuw proberen</button>';
-  }else if(currentUser){
-    state='<div class="auth-account"><strong>'+escape(currentUser.displayName||currentUser.email)+'</strong><span>'+escape(currentUser.email)+'</span></div>'+
-      (ownerMatch(currentUser)?'<div class="auth-success">Google-account bevestigd</div><p class="auth-status">Je inlogidentiteit is gekoppeld aan het nieuwe Firebase-project. De gedeelde database en toegangsregels zijn nog niet actief; dit geeft nog geen toegang tot echte reserveringen.</p>':'<div class="notice">Dit is niet het geverifieerde beheerdersadres. Log uit en kies het juiste Google-account.</div>');
-    actions='<button class="secondary" id="firebaseLogout" '+(busy?'disabled':'')+'>Uitloggen bij Firebase</button>';
-  }else{
-    state='<p class="auth-status">Meld je aan met je eigen Google-account. Voor deze eerste inlogtest gebruiken we het opgegeven beheerdersadres.</p><div class="auth-owner">'+OWNER_EMAIL+'</div>';
-    actions='<button class="primary" id="googleLogin" '+(busy?'disabled':'')+'>'+(busy?'Inloggen…':'Inloggen met Google')+'</button>';
-  }
-  dialog.innerHTML='<div class="modalhead"><h2>Personeelslogin</h2><button class="close" id="closeAuth" aria-label="Sluiten">×</button></div><div class="modal-body">'+state+(problem&&authReady?'<div class="notice" role="alert">'+escape(problem)+'</div>':'')+'<div class="auth-account-note">Jardín Manager · Firebase-inlogtest. Het lokale testgrootboek blijft gescheiden.</div></div><div class="modalfoot"><button class="secondary" id="finishAuth">Sluiten</button>'+actions+'</div>';
-}
-async function ensureAuth(){
-  if(initializing)return initializing;
-  problem="";authReady=false;repaint();
-  initializing=(async()=>{
-    try{
-      const [appSDK,authSDK]=await Promise.all([import(SDK+"/firebase-app.js"),import(SDK+"/firebase-auth.js")]);
-      firebaseApp=appSDK.getApps().find(a=>a.name==="jardin-manager")||appSDK.initializeApp(firebaseConfig,"jardin-manager");
-      if(firebaseApp.options.projectId!=="jardin-manager-f9449")throw Error("Unexpected Firebase project");
-      authModule=authSDK;auth=authSDK.getAuth(firebaseApp);
-      // Shared staff devices should not keep Firebase sessions after the browser
-      // session ends. Firebase still manages its own auth state.
-      await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
-      authSDK.onAuthStateChanged(auth,user=>{currentUser=user;authReady=true;busy=false;repaint()},err=>{problem=friendlyError(err);authReady=true;busy=false;repaint()});
-    }catch(err){problem=friendlyError(err);authReady=false;initializing=null;repaint()}
-  })();
-  return initializing;
-}
-function open(){if(!dialog.open)dialog.showModal();repaint();ensureAuth()}
-async function signIn(){
-  if(!authReady||busy||!auth||!authModule)return;
-  busy=true;problem="";repaint();
-  try{
-    const provider=new authModule.GoogleAuthProvider();
-    provider.setCustomParameters({prompt:"select_account",login_hint:OWNER_EMAIL});
-    const result=await authModule.signInWithPopup(auth,provider);
-    currentUser=result.user;
-    if(!ownerMatch(currentUser))problem="Dit account krijgt nog geen toegang tot de beheeromgeving.";
-  }catch(err){problem=friendlyError(err)}
-  finally{busy=false;repaint()}
-}
-async function signOut(){if(!auth||busy)return;busy=true;problem="";repaint();try{await authModule.signOut(auth);currentUser=null}catch(err){problem=friendlyError(err)}finally{busy=false;repaint()}}
-document.addEventListener("click",ev=>{
-  const el=ev.target.closest("button");
-  if(!el)return;
-  if(el.id==="firebaseLogin")open();
-  if(["closeAuth","finishAuth"].includes(el.id))dialog.close();
-  if(el.id==="googleLogin")signIn();
-  if(el.id==="firebaseLogout")signOut();
-  if(el.id==="retryAuth"){initializing=null;ensureAuth()}
-});
-document.addEventListener("jardin:render",()=>repaint());
-window.JardinFirebaseAuth={get user(){return currentUser},get app(){return firebaseApp},open,ownerMatch};
+import { firebaseConfig } from './firebase-config.js';
+import { connectStore } from './firebase-store.js';
+const OWNER_EMAIL='ruiterdijk@gmail.com',OWNER_UID='Rtea2JFToieMisTrig6yPxwP96J3';
+const SDK='https://www.gstatic.com/firebasejs/13.5.1';
+const dialog=document.getElementById('authDialog');
+let auth=null,authModule=null,app=null,user=null,authReady=false,busy=false,connected=false,problem='',generation=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const owner=u=>u?.uid===OWNER_UID&&u?.emailVerified&&String(u.email).toLowerCase()===OWNER_EMAIL;
+function friendly(e){return ({'permission-denied':'Firebase weigert toegang. Controleer of de beveiligingsregels zijn gepubliceerd.','auth/unauthorized-domain':'Dit domein is nog niet toegestaan in Firebase.','auth/popup-blocked':'Sta pop-ups toe en probeer opnieuw.','auth/popup-closed-by-user':'Het inlogvenster is gesloten. Probeer opnieuw.','unavailable':'Firebase is momenteel niet bereikbaar.'})[e?.code]||'De verbinding is niet gelukt. Probeer opnieuw.'+(e?.code?' ('+e.code+')':'')}
+function repaint(){if(!dialog.open)return;let content='',actions='';if(!authReady){content='<p>Firebase laden…</p>';if(problem)actions='<button class="primary" id="retryAuth">Opnieuw proberen</button>'}else if(user){content='<div class="auth-account"><strong>'+esc(user.displayName||user.email)+'</strong><span>'+esc(user.email)+'</span></div><p>'+(!owner(user)?'Dit account is niet geautoriseerd.':connected?'Online grootboek verbonden · Beheerder':'Online grootboek nog niet verbonden.')+'</p>';actions=(owner(user)&&!connected?'<button class="primary" id="retryStore" '+(busy?'disabled':'')+'>Opnieuw verbinden</button>':'')+'<button id="firebaseLogout" class="secondary" '+(busy?'disabled':'')+'>Uitloggen</button>'}else{content='<p>Log in met je eigen geautoriseerde Google-account.</p>';actions='<button class="primary" id="googleLogin" '+(busy?'disabled':'')+'>Inloggen met Google</button>'}dialog.innerHTML='<div class="modalhead"><h2>Personeelslogin</h2><button class="close" id="closeAuth" aria-label="Sluiten">×</button></div><div class="modal-body">'+content+(problem?'<div class="notice" role="alert">'+esc(problem)+'</div>':'')+'</div><div class="modalfoot">'+actions+'</div>'}
+async function onUser(next){const g=++generation;user=next;connected=false;problem='';if(!owner(next)){window.JardinApp.lock(next?'denied':'signedout',next);busy=false;repaint();return}busy=true;window.JardinApp.lock('loading',next);repaint();try{const store=await connectStore(app,next,window.JardinApp.defaults,(data,rev)=>{if(g===generation)window.JardinApp.changed(data,rev)},e=>{if(g===generation){connected=false;problem=friendly(e);window.JardinApp.error();repaint()}});if(g!==generation){store.close();return}connected=true;window.JardinApp.attach(store,next);if(dialog.open)dialog.close()}catch(e){if(g===generation){problem=friendly(e);window.JardinApp.lock('error',next);if(!dialog.open)dialog.showModal()}}finally{if(g===generation){busy=false;repaint()}}}
+async function init(){busy=true;problem='';repaint();try{if(!auth){const [a,b]=await Promise.all([import(SDK+'/firebase-app.js'),import(SDK+'/firebase-auth.js')]);app=a.getApps().find(x=>x.name==='jardin-manager')||a.initializeApp(firebaseConfig,'jardin-manager');if(app.options.projectId!=='jardin-manager-f9449')throw Error('Wrong project');authModule=b;const candidate=b.getAuth(app);await b.setPersistence(candidate,b.browserSessionPersistence);auth=candidate;b.onAuthStateChanged(auth,next=>{authReady=true;void onUser(next)},e=>{problem=friendly(e);authReady=false;busy=false;window.JardinApp.lock('error');repaint()})}}catch(e){problem=friendly(e);busy=false;window.JardinApp.lock('error');repaint()}}
+document.addEventListener('click',async ev=>{const id=ev.target.closest('button')?.id;if(!id)return;if(id==='firebaseLogin'){if(!dialog.open)dialog.showModal();repaint();return}if(id==='closeAuth'){dialog.close();return}if(id==='retryAuth'){await init();return}if(id==='retryStore'&&user&&!busy){await onUser(user);return}if(id==='googleLogin'&&authReady&&!busy){busy=true;problem='';repaint();try{const provider=new authModule.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account',login_hint:OWNER_EMAIL});await authModule.signInWithPopup(auth,provider)}catch(e){busy=false;problem=friendly(e);repaint()}return}if(id==='firebaseLogout'&&auth&&!busy){busy=true;++generation;connected=false;window.JardinApp.lock('signedout');repaint();try{await authModule.signOut(auth)}catch(e){problem=friendly(e);busy=false;repaint()}}});
+document.addEventListener('jardin:render',()=>{if(document.querySelector('.login-gate')&&connected)connected=false;repaint()});
+void init();

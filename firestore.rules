@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Owner-only pilot. No staff privileges or public reads. No demo migration.
+    // meta/revision: optimistic concurrency counter; settings/base: global schedule;
+    // days/{YYYY-MM-DD}: overrides; bookings/{UUID}: reservation;
+    // history/{UUID}: append-only change log. Unlisted paths are denied.
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner() {
+      return isAuthenticated() && request.auth.uid == 'Rtea2JFToieMisTrig6yPxwP96J3'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ruiterdijk@gmail.com';
+    }
+    function uidUnchanged(d) { return d.uid == request.auth.uid; }
+    function uidNotModified(d) { return d.uid == resource.data.uid; }
+    function exact(d, keys) { return d.keys().hasAll(keys) && d.keys().hasOnly(keys); }
+    function textSize(x,n) { return x is string && x.size() <= n; }
+    function bounded(x,min,max) { return x is int && x >= min && x <= max; }
+    function dateKey(x) { return x is string && x.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
+    function slot(x) { return x is string && x.matches('^([01][0-9]|2[0-3]):(00|30)$'); }
+    function iso(x) { return x is string && x.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'); }
+    function uuid(x) { return x is string && x.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'); }
+    function revPath() { return /databases/$(database)/documents/meta/revision; }
+    function previousRevision() { return exists(revPath()) ? get(revPath()).data.revision : 0; }
+    function revisionAdvanced() { return getAfter(revPath()).data.revision == previousRevision() + 1; }
+    function validRevision(d) { return exact(d,['revision']) && bounded(d.revision,1,1000000000); }
+    function validSettings(d) {
+      return exact(d,['open','close','capacity','slotCapacity','days'])
+        && slot(d.open) && slot(d.close) && d.open <= d.close
+        && bounded(d.capacity,1,1000) && bounded(d.slotCapacity,1,1000)
+        && d.days is list && d.days.size() >= 1 && d.days.size() <= 7
+        && d.days.hasOnly([0,1,2,3,4,5,6]) && d.days.toSet().size() == d.days.size();
+    }
+    function validDay(d,id) {
+      return dateKey(id) && exact(d,['capacity','open','close','blocked'])
+        && (d.capacity == null || bounded(d.capacity,0,1000)) && d.blocked is bool
+        && ((d.open == null && d.close == null) || (slot(d.open) && slot(d.close) && d.open <= d.close));
+    }
+    function validBooking(d,id) {
+      return uuid(id) && exact(d,['id','date','time','name','guests','channel','status','notes','phone','email','table','staff','created','updated','uid'])
+        && d.id == id && dateKey(d.date) && slot(d.time) && textSize(d.name,100) && d.name.size() > 0
+        && bounded(d.guests,1,1000) && d.channel in ['WhatsApp','E-mail','Telefoon','Instagram','SMS','Privébericht','Persoonlijk']
+        && d.status in ['Bevestigd','Aanvraag','Aanwezig','Geannuleerd','Niet verschenen']
+        && textSize(d.notes,500) && textSize(d.phone,50) && textSize(d.email,100)
+        && textSize(d.table,25) && d.staff == 'Rik' && iso(d.created) && iso(d.updated)
+        && d.updated >= d.created && uidUnchanged(d);
+    }
+    function validHistory(d,id) {
+      return uuid(id) && exact(d,['action','subject','staff','time','uid'])
+        && d.action in ['Toegevoegd','Gewijzigd','Geannuleerd','Daglimiet gewijzigd','Instellingen gewijzigd','Afwijkende openingstijden ingesteld','Afwijkende openingstijden verwijderd','Sluitingsdag toegevoegd','Sluitingsdag verwijderd']
+        && textSize(d.subject,200) && d.staff == 'Rik' && iso(d.time) && uidUnchanged(d);
+    }
+    match /meta/revision {
+      allow get: if isOwner();
+      allow create: if isOwner() && validRevision(request.resource.data) && request.resource.data.revision == 1;
+      allow update: if isOwner() && validRevision(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /settings/base {
+      allow get: if isOwner();
+      allow create, update: if isOwner() && validSettings(request.resource.data) && revisionAdvanced();
+    }
+    match /days/{id} {
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validDay(request.resource.data,id) && revisionAdvanced();
+    }
+    match /bookings/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validBooking(request.resource.data,id) && revisionAdvanced();
+      allow update: if isOwner() && validBooking(request.resource.data,id) && uidNotModified(request.resource.data)
+        && request.resource.data.id == resource.data.id && request.resource.data.created == resource.data.created && revisionAdvanced();
+    }
+    match /history/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validHistory(request.resource.data,id) && revisionAdvanced();
+    }
+  }
+}

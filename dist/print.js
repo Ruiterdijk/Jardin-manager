@@ -46,7 +46,7 @@ const DayPrint=(()=>{
     return {rows,bySlot,left,right,pageCount:1,veryDense:Math.min(left.rowHeight,right.rowHeight)<4.5};
   }
   function header(day,totalRows){
-    return '<header class="print-head"><div><div class="print-brand">El Jardín de Amor</div><div class="print-location">BONAIRE</div></div><div class="print-day"><strong>DAGOVERZICHT</strong><span>'+esc(day.charAt(0).toUpperCase()+day.slice(1))+'</span></div></header><div class="print-summary"><b>'+totalRows.length+' reserveringen&nbsp; · &nbsp;'+guests(totalRows)+' gasten</b><span>PROEFVERSIE · LOKALE GEGEVENS</span></div>';
+    return '<header class="print-head"><div><div class="print-brand">El Jardín de Amor</div><div class="print-location">BONAIRE</div></div><div class="print-day"><strong>DAGOVERZICHT</strong><span>'+esc(day.charAt(0).toUpperCase()+day.slice(1))+'</span></div></header><div class="print-summary"><b>'+totalRows.length+' reserveringen&nbsp; · &nbsp;'+guests(totalRows)+' gasten</b><span>ONLINE PROEFVERSIE</span></div>';
   }
   function footer(){return '<footer class="print-footer"><span>Jardín Manager &nbsp;|&nbsp; Korte notities · volledige details in het grootboek</span><span>1 / 1</span></footer>'}
   function printedRow(b,dense){

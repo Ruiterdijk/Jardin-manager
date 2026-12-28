@@ -24,3 +24,9 @@ De webapp is geregistreerd onder project `jardin-manager-f9449`. Het publieke Fi
 In de privé-proefsite staat **Personeelslogin**. Activeer Google als provider in Firebase Authentication en voeg het exacte website-domein toe aan Authorized domains. De knop test alleen de Google-identiteit van de beoogde beheerder. De app geeft daarmee nog geen echte database- of beheerdersrechten: de Firestore-inrichting en beveiligingsregels moeten eerst worden opgezet en gecontroleerd.
 
 De demoreserveringen blijven lokaal, apart van Firebase. Er vindt geen automatische migratie van demo-inhoud plaats.
+
+## Online owner pilot (0.7)
+
+The app now requires the verified Google identity with the supplied administrator UID. It reads/writes Firestore only after authentication. `firestore.rules` must be published in project `jardin-manager-f9449` before the online pilot works. Do not enable test mode. No sample data are imported. The app uses an in-memory snapshot and transaction revision to reject conflicting edits from multiple tabs/devices; changes are confirmed only after server commit. No client-side permanent storage. The print layout remains the one-page portrait design.
+
+The rules deliberately authorize only Rik, prevent public listing and other-account access, limit schemas and validate updates, deny physical deletion, and require a revision increment on writes. They do not enforce total guest capacity independently of the trusted administrator client; this prototype uses the app's capacity check and transaction revision. History records are append-only but are client-created, not a server audit guarantee. Before permitting employees, verify the rules in the Firebase console and emulator/Rules Playground with unauthenticated and unauthorized requests, and test two-device concurrent edits. Use fictitious names only until those tests pass. The hosted Site remains owner-only at the platform layer. Backups are downloads; no automated backup is enabled.
