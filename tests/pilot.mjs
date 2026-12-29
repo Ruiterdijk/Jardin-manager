@@ -35,3 +35,8 @@ await assert.rejects(directory.invite('test@example.com','Other'),/al in het tea
 await directory.change('test@example.com',{active:false});assert.equal((await directory.own('test@example.com')).active,false);
 await directory.change('test@example.com',{name:'Nieuwe naam',active:true});assert.deepEqual((await directory.list())[0],{email:'test@example.com',name:'Nieuwe naam',active:true});
 console.log('Staff client checks passed: role-separated fetches, authenticated attribution, rejected settings write, invite, duplicate prevention, revoke/reactivate.');
+
+const recovered=await b.recover();
+assert.equal(recovered.revision,2);
+assert.equal(recovered.data.bookings[0].guests,3);
+console.log('Conflict recovery returns latest persisted snapshot.');

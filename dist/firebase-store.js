@@ -2,6 +2,7 @@
 const SDK='https://www.gstatic.com/firebasejs/13.5.1';
 const clone=x=>structuredClone(x);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const conflict=message=>Object.assign(Error(message),{code:'jardin/conflict'});
 const dateKeys=s=>new Set([...Object.keys(s.dailyCapacity),...Object.keys(s.specialHours),...s.blocked]);
 const base=s=>({open:s.open,close:s.close,capacity:s.capacity,slotCapacity:s.slotCapacity,days:[...s.days].sort()});
 const day=(s,d)=>({capacity:s.dailyCapacity[d]??null,open:s.specialHours[d]?.open??null,close:s.specialHours[d]?.close??null,blocked:s.blocked.includes(d)});
@@ -23,15 +24,15 @@ export async function connectStore(app,user,defaults,onChange,onError,profile={r
     }
     throw Error('Het grootboek verandert ondertussen. Probeer het opnieuw.');
   };
-  const refresh=async()=>{if(stopped||writing||refreshing){pending=true;return}refreshing=true;try{const loaded=await read();if(stopped)return;revision=loaded.revision;baseline=clone(loaded.data);onChange(clone(baseline),revision)}catch(e){if(!stopped)onError(e)}finally{refreshing=false;if(pending&&!writing&&!stopped){pending=false;refresh()}}};
+  const refresh=async()=>{if(stopped||writing||refreshing){pending=true;return}refreshing=true;try{const loaded=await read();if(stopped||loaded.revision<revision)return;revision=loaded.revision;baseline=clone(loaded.data);onChange(clone(baseline),revision)}catch(e){if(!stopped)onError(e)}finally{refreshing=false;if(pending&&!writing&&!stopped){pending=false;refresh()}}};
   const first=await read();revision=first.revision;baseline=clone(first.data);
   unsub=fs.onSnapshot(head,{includeMetadataChanges:true},snap=>{if(stopped||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;if(number(snap)!==revision)refresh()},e=>{if(!stopped)onError(e)});
   return {initial:clone(baseline),revision:()=>revision,close(){stopped=true;unsub()},async commit(next,expected){
-    if(stopped||writing||refreshing||expected!==revision)throw Error('Er zijn nieuwe wijzigingen. Vernieuw het grootboek en probeer opnieuw.');
+    if(stopped||writing||refreshing||expected!==revision)throw conflict('Er zijn nieuwe wijzigingen. Vernieuw het grootboek en probeer opnieuw.');
     writing=true;const prev=clone(baseline),target=clone(next),oldRev=revision;
     try{
       await fs.runTransaction(db,async tx=>{
-        const h=await tx.get(head);if(number(h)!==oldRev)throw Error('Een andere sessie heeft iets gewijzigd. Vernieuw en probeer opnieuw.');
+        const h=await tx.get(head);if(number(h)!==oldRev)throw conflict('Een andere sessie heeft iets gewijzigd. Vernieuw en probeer opnieuw.');
         const p=base(prev.settings),n=base(target.settings);if(!equal(p,n)&&profile.role!=="admin")throw Error("Alleen beheerder mag instellingen wijzigen.");if(!equal(p,n))tx.set(ref('settings','base'),n);
         for(const d of new Set([...dateKeys(prev.settings),...dateKeys(target.settings)])){const p=day(prev.settings,d),n=day(target.settings,d);if(!equal(p,n)&&profile.role!=="admin")throw Error("Alleen beheerder mag daginstellingen wijzigen.");if(!equal(p,n))tx.set(ref('days',d),n)}
         const byId=new Map(prev.bookings.map(b=>[b.id,b]));
@@ -44,5 +45,10 @@ export async function connectStore(app,user,defaults,onChange,onError,profile={r
       if(stopped)throw Error('De sessie is beëindigd.');
       revision=oldRev+1;baseline=clone(target);return {data:clone(target),revision};
     }finally{writing=false;if(pending&&!stopped){pending=false;void refresh()}}
-  },refresh};
+  },refresh,async recover(){
+    if(stopped)throw Error('De sessie is beëindigd.');
+    const loaded=await read();if(stopped)throw Error('De sessie is beëindigd.');
+    if(loaded.revision>=revision){revision=loaded.revision;baseline=clone(loaded.data)}
+    return {data:clone(baseline),revision};
+  }};
 }

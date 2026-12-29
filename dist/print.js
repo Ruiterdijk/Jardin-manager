@@ -80,6 +80,7 @@ const DayPrint=(()=>{
     area.hidden=true;area.innerHTML="";
     document.body.classList.remove("print-preview-open");document.getElementById("app").inert=false;
     returnFocus?.focus();
+    document.dispatchEvent(new CustomEvent("jardin:printclosed"));
   }
   function open(bookings,date,day){
     const area=document.getElementById("printArea"),r=build(bookings,date,day);returnFocus=document.activeElement;

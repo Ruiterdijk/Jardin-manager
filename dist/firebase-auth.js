@@ -1,6 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
-import { connectStore } from './firebase-store.js?v=0.8.1';
-import { staffDirectory, normalizeEmail, validEmail } from './firebase-staff.js?v=0.8.1';
+import { connectStore } from './firebase-store.js?v=0.8.2';
+import { staffDirectory, normalizeEmail, validEmail } from './firebase-staff.js?v=0.8.2';
 const OWNER_UID='Rtea2JFToieMisTrig6yPxwP96J3';
 const SDK='https://www.gstatic.com/firebasejs/13.5.1';
 const dialog=document.getElementById('authDialog');
