@@ -41,6 +41,10 @@ Mock tests `node tests/pilot.mjs` cover role-specific data fetch, user attributi
 
 Bij een opslagconflict blijft het geopende invoerformulier behouden; het grootboek wordt opnieuw ingelezen voordat de gebruiker opnieuw opslaat. Bij een intussen gewijzigde bestaande reservering wordt om bevestiging gevraagd. Uitgestelde online wijzigingen worden na het sluiten van het reserveringsvenster of afdrukvoorbeeld verwerkt. De test `node tests/sync-ui.mjs` controleert dit met een gesimuleerde UI en database. Live tests met twee echte Google-accounts blijven vereist. De Firebase-regels zijn niet gewijzigd.
 
+## Gelijktijdig opslaan v0.8.4
+
+Slaan twee apparaten op precies hetzelfde moment op, dan weigeren de Firestore-regels de tweede. De app herkent dat nu als conflict: het formulier blijft open, de invoer blijft staan en opnieuw opslaan werkt. Een echte weigering, zoals ingetrokken toegang, vergrendelt de app nog steeds. `node tests/pilot.mjs` controleert beide gevallen.
+
 ## Afdrukken en PDF v0.8.3
 
 Het afdrukvoorbeeld heeft nu twee acties: **Afdrukken** en **PDF delen** (iPhone, iPad en Android) of **PDF downloaden** (computer). De PDF wordt op het apparaat zelf gemaakt uit hetzelfde voorbeeld; er gaat niets naar een externe dienst. Op iPhone en iPad gebruikt Afdrukken de printopdracht van Safari in plaats van `window.print()`, omdat oudere WebKit-versies `window.print()` uitstellen zolang een verbinding openstaat, zoals die met Firestore. Lange bijzonderheden staan volledig onder de reservering. Past dat niet op één A4, dan staat er zichtbaar MEER IN APP en toont het voorbeeld een waarschuwing.

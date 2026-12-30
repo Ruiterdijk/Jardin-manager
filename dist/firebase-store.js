@@ -41,6 +41,11 @@ export async function connectStore(app,user,defaults,onChange,onError,profile={r
         const oldHistory=new Set(prev.history.map(h=>h.id));
         for(const h of target.history)if(!oldHistory.has(h.id)){tx.set(ref('history',h.id),{action:h.action,subject:h.subject,staff:profile.name,time:h.time,uid:user.uid})}
         tx.set(head,{revision:oldRev+1});
+      }).catch(async e=>{
+        // A simultaneous save makes the rules reject our revision. Only a moved
+        // revision is a conflict; revoked access keeps the original refusal.
+        if(e?.code==='permission-denied'){let current=oldRev;try{current=number(await fs.getDocFromServer(head))}catch{}if(current!==oldRev)throw conflict('Een andere sessie heeft iets gewijzigd. Vernieuw en probeer opnieuw.')}
+        throw e;
       });
       if(stopped)throw Error('De sessie is beëindigd.');
       revision=oldRev+1;baseline=clone(target);return {data:clone(target),revision};

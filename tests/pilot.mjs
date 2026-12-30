@@ -40,3 +40,16 @@ const recovered=await b.recover();
 assert.equal(recovered.revision,2);
 assert.equal(recovered.data.bookings[0].guests,3);
 console.log('Conflict recovery returns latest persisted snapshot.');
+
+// Two saves at the same moment: Firestore's rules refuse the second one. That is a conflict, not lost access.
+const denied=()=>Object.assign(Error('denied'),{code:'permission-denied'}),priorTransaction=sdk.runTransaction,priorRead=sdk.getDocFromServer;
+const racing=await connectStore({},user,defaults,()=>{},()=>{}),draft=structuredClone(racing.initial);draft.bookings[0].guests=4;
+sdk.runTransaction=async()=>{memory.set('meta/revision',{revision:3});throw denied()};
+await assert.rejects(racing.commit(draft,2),e=>e.code==='jardin/conflict');
+await racing.recover();
+sdk.runTransaction=async()=>{throw denied()};
+await assert.rejects(racing.commit(draft,3),e=>e.code==='permission-denied');
+sdk.getDocFromServer=async()=>{throw denied()};
+await assert.rejects(racing.commit(draft,3),e=>e.code==='permission-denied');
+sdk.runTransaction=priorTransaction;sdk.getDocFromServer=priorRead;
+console.log('Simultaneous save is reported as a conflict; a real refusal stays a refusal.');
