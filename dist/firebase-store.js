@@ -7,10 +7,10 @@ const dateKeys=s=>new Set([...Object.keys(s.dailyCapacity),...Object.keys(s.spec
 const base=s=>({open:s.open,close:s.close,capacity:s.capacity,slotCapacity:s.slotCapacity,days:[...s.days].sort()});
 const day=(s,d)=>({capacity:s.dailyCapacity[d]??null,open:s.specialHours[d]?.open??null,close:s.specialHours[d]?.close??null,blocked:s.blocked.includes(d)});
 const booking=b=>Object.fromEntries(['id','date','time','name','guests','channel','status','notes','phone','email','table','staff','created','updated','uid'].map(k=>[k,b[k]??'']));
-export async function connectStore(app,user,defaults,onChange,onError,profile={role:"admin",name:"Rik"}){
+export async function connectStore(app,user,defaults,onChange,onError,profile={role:"admin",name:"Rik"},onStale=()=>{}){
   const fs=await import(SDK+'/firebase-firestore.js');
   const db=fs.getFirestore(app),ref=(c,id)=>fs.doc(db,c,id),col=c=>fs.collection(db,c),head=ref('meta','revision');
-  let stopped=false,unsub=()=>{},revision=-1,baseline=null,refreshing=false,pending=false,writing=false;
+  let stopped=false,unsub=()=>{},revision=-1,baseline=null,refreshing=false,pending=false,writing=false,retry=null,failures=0;
   const number=s=>s.exists()?s.data().revision:0;
   const read=async()=>{
     for(let attempt=0;attempt<5;attempt++){
@@ -24,10 +24,16 @@ export async function connectStore(app,user,defaults,onChange,onError,profile={r
     }
     throw Error('Het grootboek verandert ondertussen. Probeer het opnieuw.');
   };
-  const refresh=async()=>{if(stopped||writing||refreshing){pending=true;return}refreshing=true;try{const loaded=await read();if(stopped||loaded.revision<revision)return;revision=loaded.revision;baseline=clone(loaded.data);onChange(clone(baseline),revision)}catch(e){if(!stopped)onError(e)}finally{refreshing=false;if(pending&&!writing&&!stopped){pending=false;refresh()}}};
+  const refresh=async()=>{if(stopped||writing||refreshing){pending=true;return}refreshing=true;try{const loaded=await read();if(stopped||loaded.revision<revision)return;revision=loaded.revision;baseline=clone(loaded.data);onChange(clone(baseline),revision);failures=0}catch(e){
+    if(stopped)return;
+    // Only a refusal locks the app. A dropped connection keeps a half-filled form and tries again.
+    if(e?.code==='permission-denied'||e?.code==='unauthenticated'){onError(e);return}
+    if(!failures)onStale(e);
+    clearTimeout(retry);retry=setTimeout(refresh,Math.min(30000,2000*2**failures++));
+  }finally{refreshing=false;if(pending&&!writing&&!stopped){pending=false;refresh()}}};
   const first=await read();revision=first.revision;baseline=clone(first.data);
   unsub=fs.onSnapshot(head,{includeMetadataChanges:true},snap=>{if(stopped||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;if(number(snap)!==revision)refresh()},e=>{if(!stopped)onError(e)});
-  return {initial:clone(baseline),revision:()=>revision,close(){stopped=true;unsub()},async commit(next,expected){
+  return {initial:clone(baseline),revision:()=>revision,close(){stopped=true;clearTimeout(retry);unsub()},async commit(next,expected){
     if(stopped||writing||refreshing||expected!==revision)throw conflict('Er zijn nieuwe wijzigingen. Vernieuw het grootboek en probeer opnieuw.');
     writing=true;const prev=clone(baseline),target=clone(next),oldRev=revision;
     try{

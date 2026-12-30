@@ -53,3 +53,22 @@ sdk.getDocFromServer=async()=>{throw denied()};
 await assert.rejects(racing.commit(draft,3),e=>e.code==='permission-denied');
 sdk.runTransaction=priorTransaction;sdk.getDocFromServer=priorRead;
 console.log('Simultaneous save is reported as a conflict; a real refusal stays a refusal.');
+
+// The connection drops while new changes are being fetched: keep the session, retry until it works.
+const realTimeout=globalThis.setTimeout,timers=[];globalThis.setTimeout=fn=>timers.push(fn);
+const settle=()=>new Promise(r=>realTimeout(r,5));
+let listener,changes=[],errors=[],stale=0;sdk.onSnapshot=(path,options,fn)=>{listener=fn;return ()=>{}};
+const offline=await connectStore({},user,defaults,(d,rev)=>changes.push(rev),e=>errors.push(e.code),{role:'admin',name:'Rik'},()=>stale++);
+const moved=()=>listener({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>true,data:()=>memory.get('meta/revision')});
+memory.set('meta/revision',{revision:offline.revision()+1});
+sdk.getDocFromServer=async()=>{throw Object.assign(Error('offline'),{code:'unavailable'})};
+moved();await settle();
+assert.deepEqual(errors,[],'a dropped connection must not lock the app');assert.equal(stale,1);assert.equal(timers.length,1);
+timers.shift()();await settle();assert.equal(stale,1,'warn only once per outage');assert.equal(timers.length,1);
+sdk.getDocFromServer=priorRead;timers.shift()();await settle();
+assert.deepEqual(changes,[memory.get('meta/revision').revision]);assert.equal(timers.length,0);
+// Revoked access still locks the app.
+memory.set('meta/revision',{revision:offline.revision()+1});sdk.getDocFromServer=async()=>{throw denied()};
+moved();await settle();assert.deepEqual(errors,['permission-denied']);assert.equal(timers.length,0);
+sdk.getDocFromServer=priorRead;globalThis.setTimeout=realTimeout;
+console.log('Dropped connection keeps the session and retries; revoked access still locks.');

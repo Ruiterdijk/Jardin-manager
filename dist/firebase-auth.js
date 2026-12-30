@@ -1,6 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
-import { connectStore } from './firebase-store.js?v=0.8.4';
-import { staffDirectory, normalizeEmail, validEmail } from './firebase-staff.js?v=0.8.4';
+import { connectStore } from './firebase-store.js?v=0.8.5';
+import { staffDirectory, normalizeEmail, validEmail } from './firebase-staff.js?v=0.8.5';
 const OWNER_UID='Rtea2JFToieMisTrig6yPxwP96J3';
 const SDK='https://www.gstatic.com/firebasejs/13.5.1';
 const dialog=document.getElementById('authDialog');
@@ -21,7 +21,7 @@ async function onUser(next){const g=++generation;unwatch();unwatch=()=>{};user=n
     unwatch=directory.watchOwn(next.email,p=>{if(g!==generation)return;if(!isActive(p))revoke(next,g,'Je toegang is ingetrokken.');else if(p.name!==profile?.name)void onUser(next)},e=>revoke(next,g,friendly(e)));
   }
   const selectedProfile=profile;
-  const store=await connectStore(app,next,window.JardinApp.defaults,(data,rev)=>{if(g===generation)window.JardinApp.changed(data,rev)},e=>{if(g===generation){connected=false;problem=friendly(e);window.JardinApp.error();repaint()}},selectedProfile);
+  const store=await connectStore(app,next,window.JardinApp.defaults,(data,rev)=>{if(g===generation)window.JardinApp.changed(data,rev)},e=>{if(g===generation){connected=false;problem=friendly(e);window.JardinApp.error();repaint()}},selectedProfile,()=>{if(g===generation)window.JardinApp.stale()});
   if(g!==generation){store.close();return}connected=true;window.JardinApp.attach(store,next,selectedProfile,selectedProfile.role==='admin'?directory:null);if(dialog.open)dialog.close();
  }catch(e){if(g===generation){problem=friendly(e);window.JardinApp.lock('error',next);if(!dialog.open)dialog.showModal()}}finally{if(g===generation){busy=false;repaint()}}}
 async function init(){busy=true;problem='';repaint();try{if(!auth){const [a,b]=await Promise.all([import(SDK+'/firebase-app.js'),import(SDK+'/firebase-auth.js')]);app=a.getApps().find(x=>x.name==='jardin-manager')||a.initializeApp(firebaseConfig,'jardin-manager');if(app.options.projectId!=='jardin-manager-f9449')throw Error('Wrong project');authModule=b;const candidate=b.getAuth(app);await b.setPersistence(candidate,b.browserSessionPersistence);auth=candidate;b.onAuthStateChanged(auth,next=>{authReady=true;void onUser(next)},e=>{problem=friendly(e);authReady=false;busy=false;window.JardinApp.lock('error');repaint()})}}catch(e){problem=friendly(e);busy=false;window.JardinApp.lock('error');repaint()}}
