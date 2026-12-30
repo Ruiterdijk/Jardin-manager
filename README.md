@@ -41,6 +41,15 @@ Mock tests `node tests/pilot.mjs` cover role-specific data fetch, user attributi
 
 Bij een opslagconflict blijft het geopende invoerformulier behouden; het grootboek wordt opnieuw ingelezen voordat de gebruiker opnieuw opslaat. Bij een intussen gewijzigde bestaande reservering wordt om bevestiging gevraagd. Uitgestelde online wijzigingen worden na het sluiten van het reserveringsvenster of afdrukvoorbeeld verwerkt. De test `node tests/sync-ui.mjs` controleert dit met een gesimuleerde UI en database. Live tests met twee echte Google-accounts blijven vereist. De Firebase-regels zijn niet gewijzigd.
 
+## Foutcontrole v0.8.5
+
+- Op een volle avond kan een gezelschap nu wel kleiner worden gemaakt (groter niet).
+- Zoeken werkt zonder accenten ("jose" vindt "José").
+- Staat de app op een telefoon nog open van de vorige dag, dan springt "vandaag" mee.
+- De melding over afwijkende tijden noemt niet langer "vandaag" bij een andere datum.
+
+Test: `node tests/checks.mjs`.
+
 ## Gelijktijdig opslaan v0.8.4
 
 Slaan twee apparaten op precies hetzelfde moment op, dan weigeren de Firestore-regels de tweede. De app herkent dat nu als conflict: het formulier blijft open, de invoer blijft staan en opnieuw opslaan werkt. Een echte weigering, zoals ingetrokken toegang, vergrendelt de app nog steeds. `node tests/pilot.mjs` controleert beide gevallen.
