@@ -28,6 +28,7 @@ window.JardinApp={
   attach(next,user,profile,staffDirectory){store=next;signedUser=user;account=profile;directory=staffDirectory;employees=[];teamError="";connectionState="ready";installRemote(next.initial,next.revision())},
   changed(next,rev){if(!isReady()||rev<=viewRevision)return;if(editing()){if(!remotePending||rev>=remotePending.rev)remotePending={next,rev};toast("Nieuwe online wijzigingen ontvangen. Je invoer blijft behouden.");return}installRemote(next,rev)},
   error(){if(isReady())this.lock("error",signedUser)},
+  stale(){if(isReady())saveNotice("Geen verbinding. Nieuwe wijzigingen worden opgehaald zodra het weer kan. Je invoer blijft staan.")},
   defaults:defaultSettings
 };
 const labels={book:"Dagboek",calendar:"Agenda",all:"Alle reserveringen",settings:"Instellingen",team:"Team & historie"};

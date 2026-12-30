@@ -47,6 +47,7 @@ Bij een opslagconflict blijft het geopende invoerformulier behouden; het grootbo
 - Zoeken werkt zonder accenten ("jose" vindt "José").
 - Staat de app op een telefoon nog open van de vorige dag, dan springt "vandaag" mee.
 - De melding over afwijkende tijden noemt niet langer "vandaag" bij een andere datum.
+- Valt de verbinding weg tijdens het ophalen van nieuwe wijzigingen, dan blijft een half ingevulde reservering staan en probeert de app het opnieuw. Ingetrokken toegang vergrendelt de app nog wel.
 
 Test: `node tests/checks.mjs`.
 

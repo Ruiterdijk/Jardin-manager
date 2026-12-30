@@ -29,3 +29,10 @@ now+=864e5;
 handlers.get('visibilitychange')?.();
 assert.equal(run('selected'),'2027-01-06','reopening the next day must show the new day');
 console.log('Smaller party on a full evening, accent-free search and day change checks passed.');
+
+// A connection warning must leave the open form alone.
+node('bookingDialog').open=true;node('bookingDialog').innerHTML='DRAFT';
+run('window.JardinApp.stale()');
+assert.equal(node('bookingDialog').open,true);assert.equal(node('bookingDialog').innerHTML,'DRAFT');
+assert.match(node('bookError').textContent,/Geen verbinding/);
+console.log('Connection warning keeps the open form.');
